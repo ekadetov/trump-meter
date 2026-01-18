@@ -12,6 +12,8 @@ A **free, static website** that tracks and analyzes Trump-related news intensity
 - ✅ **Smart Caching** - 15-minute localStorage cache reduces API calls
 - ✅ **Keyword Algorithm** - Built-in intensity scoring without AI
 - ✅ **Optional AI Enhancement** - Use free Google Gemini API for better accuracy
+- ✅ **API Key Status Indicator** - Visual status showing API key validation state
+- ✅ **Clickable News Cards** - Click any news card to read the full article
 - ✅ **GitHub Pages Ready** - Deploy in seconds
 - ✅ **Responsive Design** - Works on mobile, tablet, and desktop
 - ✅ **Social Sharing** - Share on Twitter, Facebook, Reddit
@@ -48,7 +50,13 @@ For better accuracy, you can optionally add Google Gemini AI:
    - Click "⚙️ Settings"
    - Paste your API key
    - Click "💾 Save Key"
-   - Refresh the page
+   - Click "🔍 Validate" to test the API key
+   - Status indicator will show:
+     - ⚫ **No API Key** - Using keyword algorithm
+     - 🟡 **Not Validated** - API key saved but not tested
+     - ✅ **Valid & Working** - API key verified and working
+     - ❌ **Invalid/Error** - API key validation failed
+   - Refresh the page to use AI analysis
 
 The app will now use AI analysis for more accurate intensity scoring!
 
@@ -105,7 +113,16 @@ When you provide a Gemini API key, the app uses AI to:
 Access via the "⚙️ Settings" button:
 
 - **Google Gemini API Key**: Optional AI enhancement
+  - Save your API key for AI-powered scoring
+  - Validate button to test if API key is working
+  - Visual status indicator shows key validation state
 - **Cache Management**: Clear cache and force refresh
+
+### News Cards
+
+- **Clickable**: Click any news card to read the full article in a new tab
+- **Visual Feedback**: Cards have enhanced hover effects to indicate clickability
+- **Intensity Levels**: Color-coded cards show story intensity (Volcanic, Blazing, Spicy, Mild)
 
 ### Cache Management
 
@@ -117,12 +134,16 @@ Access via the "⚙️ Settings" button:
 
 ```
 trump-meter/
-├── index.html          # Complete app (HTML + CSS + JS)
+├── index.html          # Main HTML structure
+├── style.css           # All styling and animations
+├── script.js           # All JavaScript functionality
 ├── README.md           # This file
 └── plans/              # Architecture documentation
     ├── trump-meter-architecture.md
     └── free-ai-options.md
 ```
+
+**Note**: The app has been refactored into separate files for better maintainability while maintaining 100% GitHub Pages compatibility.
 
 ## 🌐 Browser Compatibility
 
@@ -177,10 +198,10 @@ No build process needed - it's just HTML/CSS/JavaScript!
 
 ### Customization Ideas
 
-- **Change News Source**: Modify RSS URL in [`fetchFromRSS()`](index.html:847)
-- **Adjust Scoring**: Edit keyword lists in [`calculateSpiceScore()`](index.html:690)
-- **Modify Cache Duration**: Change `CACHE_DURATION` constant (line 623)
-- **Style Changes**: Edit CSS in `<style>` section
+- **Change News Source**: Modify RSS URL in [`fetchFromRSS()`](script.js) function
+- **Adjust Scoring**: Edit keyword lists in [`calculateSpiceScore()`](script.js) function
+- **Modify Cache Duration**: Change `CACHE_DURATION` constant in [`script.js`](script.js)
+- **Style Changes**: Edit CSS in [`style.css`](style.css)
 
 ## 📈 API Rate Limits
 
@@ -205,10 +226,17 @@ No build process needed - it's just HTML/CSS/JavaScript!
 
 ### AI Not Working?
 
-1. Verify API key is correct
-2. Check [Google AI Studio](https://makersuite.google.com/app/apikey) for quota
-3. Clear and re-enter API key
-4. App will fallback to keyword algorithm automatically
+1. Check API key status indicator in Settings
+2. Click "🔍 Validate" to test your API key
+3. Verify API key is correct at [Google AI Studio](https://makersuite.google.com/app/apikey)
+4. Check quota limits
+5. App will fallback to keyword algorithm automatically if AI fails
+
+### News Cards Not Clickable?
+
+1. Ensure JavaScript is enabled in your browser
+2. Check browser console for errors
+3. Try refreshing the page to reload news data
 
 ### Cache Issues?
 
