@@ -114,10 +114,11 @@ async function saveApiKey() {
             return;
         }
         
-        // Just updating model, keep existing key
+        // Just updating model/provider, keep existing key
+        localStorage.setItem('ai_provider', provider);
         localStorage.setItem('ai_model', model);
         statusEl.className = 'api-status not-validated';
-        statusEl.textContent = '💾 Model updated! Validating...';
+        statusEl.textContent = '💾 Configuration updated! Validating...';
         
         updateApiStatus();
         await validateApiKey();
