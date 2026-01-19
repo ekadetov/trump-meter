@@ -1,7 +1,159 @@
 let newsData = [];
 const CACHE_KEY = 'trumpMeterData';
 const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes
-const GEMINI_MODEL = 'gemini-2.0-flash';
+
+// AI Provider and Model Configurations
+const AI_PROVIDERS = {
+    openrouter: {
+        name: 'OpenRouter',
+        apiUrl: 'https://openrouter.ai/api/v1/chat/completions',
+        validateUrl: 'https://openrouter.ai/api/v1/models',
+        keyUrl: 'https://openrouter.ai/keys',
+        models: [
+            { id: 'google/gemini-2.0-flash-exp:free', name: 'Gemini 2.0 Flash (Free)', free: true },
+            { id: 'meta-llama/llama-3.2-3b-instruct:free', name: 'Llama 3.2 3B (Free)', free: true },
+            { id: 'mistralai/mistral-7b-instruct:free', name: 'Mistral 7B (Free)', free: true },
+            { id: 'google/gemini-pro-1.5', name: 'Gemini Pro 1.5 (Paid)', free: false },
+            { id: 'openai/gpt-4', name: 'GPT-4 via OpenRouter (Paid)', free: false }
+        ]
+    },
+    openai: {
+        name: 'OpenAI',
+        apiUrl: 'https://api.openai.com/v1/chat/completions',
+        validateUrl: 'https://api.openai.com/v1/models',
+        keyUrl: 'https://platform.openai.com/api-keys',
+        models: [
+            { id: 'gpt-4-turbo-preview', name: 'GPT-4 Turbo', free: false },
+            { id: 'gpt-4', name: 'GPT-4', free: false },
+            { id: 'gpt-3.5-turbo', name: 'GPT-3.5 Turbo', free: false }
+        ]
+    },
+    gemini: {
+        name: 'Google Gemini',
+        apiUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+        validateUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+        keyUrl: 'https://makersuite.google.com/app/apikey',
+        models: [
+            { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash (Free)', free: true },
+            { id: 'gemini-1.5-flash', name: 'Gemini 1.5 Flash (Free)', free: true },
+            { id: 'gemini-1.5-pro', name: 'Gemini 1.5 Pro (Free)', free: true }
+        ],
+        usesKeyInUrl: true
+    },
+    anthropic: {
+        name: 'Anthropic Claude',
+        apiUrl: 'https://api.anthropic.com/v1/messages',
+        validateUrl: 'https://api.anthropic.com/v1/messages',
+        keyUrl: 'https://console.anthropic.com/account/keys',
+        models: [
+            { id: 'claude-3-5-sonnet-20241022', name: 'Claude 3.5 Sonnet', free: false },
+            { id: 'claude-3-opus-20240229', name: 'Claude 3 Opus', free: false },
+            { id: 'claude-3-haiku-20240307', name: 'Claude 3 Haiku', free: false }
+        ]
+    }
+};
+
+// Initialize UI on page load
+function initializeProviderUI() {
+    const provider = localStorage.getItem('ai_provider') || 'openrouter';
+    const model = localStorage.getItem('ai_model') || AI_PROVIDERS[provider].models[0].id;
+    
+    document.getElementById('providerSelect').value = provider;
+    updateProviderUI();
+    document.getElementById('modelSelect').value = model;
+}
+
+// Update UI when provider changes
+function updateProviderUI() {
+    const provider = document.getElementById('providerSelect').value;
+    const config = AI_PROVIDERS[provider];
+    const modelSelect = document.getElementById('modelSelect');
+    const providerInfo = document.getElementById('providerInfo');
+    
+    // Clear and populate model dropdown
+    modelSelect.innerHTML = '';
+    config.models.forEach(model => {
+        const option = document.createElement('option');
+        option.value = model.id;
+        option.textContent = model.name + (model.free ? ' ✅' : ' 💳');
+        modelSelect.appendChild(option);
+    });
+    
+    // Set saved model if available
+    const savedModel = localStorage.getItem('ai_model');
+    if (savedModel && config.models.some(m => m.id === savedModel)) {
+        modelSelect.value = savedModel;
+    }
+    
+    // Update info link
+    providerInfo.innerHTML = `<a href="${config.keyUrl}" target="_blank">Get ${config.name} API Key →</a>`;
+}
+
+// Save API configuration
+async function saveApiKey() {
+    const provider = document.getElementById('providerSelect').value;
+    const model = document.getElementById('modelSelect').value;
+    const apiKeyInput = document.getElementById('apiKeyInput').value.trim();
+    const statusEl = document.getElementById('apiStatus');
+    
+    const savedProvider = localStorage.getItem('ai_provider');
+    const savedApiKey = localStorage.getItem('ai_api_key');
+    
+    // If no new API key entered, check if we have one saved and provider hasn't changed
+    if (!apiKeyInput) {
+        if (!savedApiKey) {
+            statusEl.className = 'api-status error';
+            statusEl.textContent = '⚠️ Please enter an API key';
+            return;
+        }
+        
+        // Provider changed but no new key provided
+        if (savedProvider !== provider) {
+            statusEl.className = 'api-status error';
+            statusEl.textContent = '⚠️ Provider changed - please enter new API key';
+            return;
+        }
+        
+        // Just updating model, keep existing key
+        localStorage.setItem('ai_model', model);
+        statusEl.className = 'api-status not-validated';
+        statusEl.textContent = '💾 Model updated! Validating...';
+        
+        updateApiStatus();
+        await validateApiKey();
+        return;
+    }
+    
+    // New API key provided
+    localStorage.setItem('ai_provider', provider);
+    localStorage.setItem('ai_model', model);
+    localStorage.setItem('ai_api_key', apiKeyInput);
+    localStorage.removeItem('ai_api_validated');
+    
+    document.getElementById('apiKeyInput').value = '';
+    statusEl.className = 'api-status not-validated';
+    statusEl.textContent = '💾 Saved! Auto-validating...';
+    
+    updateApiStatus();
+    
+    // Auto-validate the API key
+    await validateApiKey();
+}
+
+// Clear API configuration
+function clearApiKey() {
+    localStorage.removeItem('ai_provider');
+    localStorage.removeItem('ai_model');
+    localStorage.removeItem('ai_api_key');
+    localStorage.removeItem('ai_api_validated');
+    
+    document.getElementById('apiKeyInput').value = '';
+    updateApiStatus();
+    
+    const statusEl = document.getElementById('apiStatus');
+    statusEl.className = 'api-status no-key';
+    statusEl.textContent = '🗑️ Cleared - Using keyword algorithm';
+}
 
 // Update date/time
 function updateDateTime() {
@@ -19,16 +171,17 @@ function toggleSettings() {
 }
 
 function updateApiStatus() {
-    const apiKey = localStorage.getItem('gemini_api_key');
+    const apiKey = localStorage.getItem('ai_api_key');
     const statusEl = document.getElementById('apiStatus');
-    const validationStatus = localStorage.getItem('gemini_api_validated');
+    const validationStatus = localStorage.getItem('ai_api_validated');
     
     if (!apiKey) {
         statusEl.className = 'api-status no-key';
         statusEl.textContent = '⚫ No API Key';
     } else if (validationStatus === 'valid') {
         statusEl.className = 'api-status valid';
-        statusEl.textContent = '✅ Valid & Working';
+        const provider = localStorage.getItem('ai_provider') || 'openrouter';
+        statusEl.textContent = `✅ Valid (${AI_PROVIDERS[provider].name})`;
     } else if (validationStatus === 'error') {
         statusEl.className = 'api-status error';
         statusEl.textContent = '❌ Invalid/Error';
@@ -39,7 +192,8 @@ function updateApiStatus() {
 }
 
 async function validateApiKey() {
-    const apiKey = localStorage.getItem('gemini_api_key');
+    const apiKey = localStorage.getItem('ai_api_key');
+    const provider = localStorage.getItem('ai_provider') || 'openrouter';
     const statusEl = document.getElementById('apiStatus');
     
     if (!apiKey) {
@@ -52,53 +206,42 @@ async function validateApiKey() {
     statusEl.textContent = '⏳ Validating...';
 
     try {
-        // Use the models list endpoint for validation (simpler and more reliable)
-        const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`
-        );
+        const config = AI_PROVIDERS[provider];
+        let response;
+
+        if (provider === 'openrouter') {
+            response = await fetch(config.validateUrl, {
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'HTTP-Referer': window.location.origin,
+                    'X-Title': 'Trump Meter'
+                }
+            });
+        } else if (provider === 'openai' || provider === 'anthropic') {
+            response = await fetch(config.validateUrl, {
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json'
+                }
+            });
+        } else if (provider === 'gemini') {
+            response = await fetch(`${config.validateUrl}?key=${apiKey}`);
+        }
 
         if (response.ok) {
-            localStorage.setItem('gemini_api_validated', 'valid');
+            localStorage.setItem('ai_api_validated', 'valid');
             statusEl.className = 'api-status valid';
-            statusEl.textContent = '✅ Valid & Working!';
+            statusEl.textContent = `✅ Valid (${config.name})!`;
         } else {
-            localStorage.setItem('gemini_api_validated', 'error');
+            localStorage.setItem('ai_api_validated', 'error');
             statusEl.className = 'api-status error';
             statusEl.textContent = '❌ Invalid/Error';
         }
     } catch (error) {
-        localStorage.setItem('gemini_api_validated', 'error');
+        localStorage.setItem('ai_api_validated', 'error');
         statusEl.className = 'api-status error';
         statusEl.textContent = '❌ Invalid/Error';
     }
-}
-
-async function saveGeminiKey() {
-    const key = document.getElementById('geminiKeyInput').value.trim();
-    const statusEl = document.getElementById('apiStatus');
-    
-    if (key) {
-        localStorage.setItem('gemini_api_key', key);
-        localStorage.removeItem('gemini_api_validated'); // Reset validation status
-        document.getElementById('geminiKeyInput').value = '';
-        statusEl.className = 'api-status not-validated';
-        statusEl.textContent = '💾 Saved! Validating...';
-        
-        // Auto-validate immediately after saving
-        await validateApiKey();
-    } else {
-        statusEl.className = 'api-status error';
-        statusEl.textContent = '⚠️ Please enter an API key';
-    }
-}
-
-function clearGeminiKey() {
-    localStorage.removeItem('gemini_api_key');
-    localStorage.removeItem('gemini_api_validated');
-    updateApiStatus();
-    const statusEl = document.getElementById('apiStatus');
-    statusEl.className = 'api-status no-key';
-    statusEl.textContent = '🗑️ Cleared - Using keyword algorithm';
 }
 
 function updateCacheStatus() {
@@ -239,11 +382,16 @@ function getCategory(intensity) {
     return 'low';
 }
 
-// Google Gemini AI integration
-async function analyzeWithGemini(headlines) {
-    const apiKey = localStorage.getItem('gemini_api_key');
-    if (!apiKey) return null;
+// Universal AI analysis function
+async function analyzeWithAI(headlines) {
+    const apiKey = localStorage.getItem('ai_api_key');
+    const provider = localStorage.getItem('ai_provider') || 'openrouter';
+    const model = localStorage.getItem('ai_model');
+    
+    if (!apiKey || !model) return null;
 
+    const config = AI_PROVIDERS[provider];
+    
     try {
         const prompt = `Analyze these Trump-related headlines and score each from 1-100 based on intensity/drama/controversy (not political bias):
 
@@ -258,41 +406,81 @@ Scoring guide:
 - 60-74: Medium (debates, criticism, policy changes)
 - 1-59: Low (routine announcements, plans)`;
 
-        const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`,
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
+        let response;
+
+        if (provider === 'openrouter' || provider === 'openai') {
+            response = await fetch(config.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json',
+                    ...(provider === 'openrouter' && {
+                        'HTTP-Referer': window.location.origin,
+                        'X-Title': 'Trump Meter'
+                    })
+                },
                 body: JSON.stringify({
-                    contents: [{
-                        parts: [{ text: prompt }]
-                    }],
-                    generationConfig: {
-                        temperature: 0.7,
-                        maxOutputTokens: 2000
-                    }
+                    model: model,
+                    messages: [{ role: 'user', content: prompt }],
+                    temperature: 0.7,
+                    max_tokens: 2000
                 })
-            }
-        );
+            });
+        } else if (provider === 'gemini') {
+            response = await fetch(
+                `${config.apiUrl}/${model}:generateContent?key=${apiKey}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { temperature: 0.7, maxOutputTokens: 2000 }
+                    })
+                }
+            );
+        } else if (provider === 'anthropic') {
+            response = await fetch(config.apiUrl, {
+                method: 'POST',
+                headers: {
+                    'x-api-key': apiKey,
+                    'anthropic-version': '2023-06-01',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: model,
+                    max_tokens: 2000,
+                    messages: [{ role: 'user', content: prompt }]
+                })
+            });
+        }
 
         if (!response.ok) {
-            throw new Error(`Gemini API error: ${response.status}`);
+            throw new Error(`${config.name} API error: ${response.status}`);
         }
 
         const result = await response.json();
-        const text = result.candidates[0].content.parts[0].text;
+        let text;
+
+        // Extract text based on provider response format
+        if (provider === 'openrouter' || provider === 'openai') {
+            text = result.choices[0].message.content;
+        } else if (provider === 'gemini') {
+            text = result.candidates[0].content.parts[0].text;
+        } else if (provider === 'anthropic') {
+            text = result.content[0].text;
+        }
         
         // Extract JSON from response
         const jsonMatch = text.match(/\[[\s\S]*\]/);
         if (jsonMatch) {
             const parsed = JSON.parse(jsonMatch[0]);
-            console.log('✅ AI analysis complete');
+            console.log(`✅ AI analysis complete (${config.name})`);
             return parsed;
         }
         
-        throw new Error('Could not extract JSON from Gemini response');
+        throw new Error(`Could not extract JSON from ${config.name} response`);
     } catch (error) {
-        console.warn('Gemini AI failed:', error);
+        console.warn(`${config.name} AI failed:`, error);
         return null;
     }
 }
@@ -359,11 +547,13 @@ async function fetchLiveNews() {
         console.log(`Fetched ${headlines.length} headlines from RSS`);
 
         // 3. Try AI analysis if API key is available
-        const geminiKey = localStorage.getItem('gemini_api_key');
+        const aiApiKey = localStorage.getItem('ai_api_key');
+        const aiProvider = localStorage.getItem('ai_provider');
         
-        if (geminiKey) {
-            console.log('Attempting AI analysis with Gemini...');
-            const aiResults = await analyzeWithGemini(headlines);
+        if (aiApiKey && aiProvider) {
+            const providerName = AI_PROVIDERS[aiProvider]?.name || aiProvider;
+            console.log(`Attempting AI analysis with ${providerName}...`);
+            const aiResults = await analyzeWithAI(headlines);
             
             if (aiResults && aiResults.length > 0) {
                 // Merge AI results with URLs from original headlines
@@ -431,10 +621,13 @@ function processWithKeywords(headlines) {
 
 function updateDataSourceBadge(source) {
     const badge = document.getElementById('dataSourceBadge');
+    const provider = localStorage.getItem('ai_provider');
+    const providerName = provider ? AI_PROVIDERS[provider]?.name : 'AI';
+    
     const sources = {
         'cache': '📦 Source: Cached Data',
         'fetching': '⏳ Fetching latest news...',
-        'ai': '🤖 Source: RSS + AI Analysis (Gemini)',
+        'ai': `🤖 Source: RSS + AI Analysis (${providerName})`,
         'keywords': '🔤 Source: RSS + Keyword Algorithm',
         'fallback': '📋 Source: Sample Data (offline mode)'
     };
@@ -618,8 +811,11 @@ function copyLink() {
 updateDateTime();
 setInterval(updateDateTime, 60000);
 
+// Initialize provider UI on page load
+initializeProviderUI();
+
 // Auto-validate API key on page load if it exists
-const savedApiKey = localStorage.getItem('gemini_api_key');
+const savedApiKey = localStorage.getItem('ai_api_key');
 if (savedApiKey) {
     validateApiKey();
 }

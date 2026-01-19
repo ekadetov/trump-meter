@@ -11,7 +11,7 @@ A **free, static website** that tracks and analyzes Trump-related news intensity
 - ✅ **RSS News Integration** - Fetches latest Trump news from Google News
 - ✅ **Smart Caching** - 15-minute localStorage cache reduces API calls
 - ✅ **Keyword Algorithm** - Built-in intensity scoring without AI
-- ✅ **Optional AI Enhancement** - Use free Google Gemini API for better accuracy
+- ✅ **Optional AI Enhancement** - Use free OpenRouter API for better accuracy
 - ✅ **API Key Status Indicator** - Visual status showing API key validation state
 - ✅ **Clickable News Cards** - Click any news card to read the full article
 - ✅ **GitHub Pages Ready** - Deploy in seconds
@@ -38,12 +38,12 @@ A **free, static website** that tracks and analyzes Trump-related news intensity
 
 ### Option 3: Enable AI Enhancement (Optional)
 
-For better accuracy, you can optionally add Google Gemini AI:
+For better accuracy, you can optionally add OpenRouter AI:
 
 1. Get a free API key:
-   - Visit [Google AI Studio](https://makersuite.google.com/app/apikey)
-   - Sign in with your Google account
-   - Click "Create API Key"
+   - Visit [OpenRouter](https://openrouter.ai/keys)
+   - Sign in or create an account
+   - Click "Create Key"
    - Copy the key
 
 2. In the Trump Meter app:
@@ -58,7 +58,7 @@ For better accuracy, you can optionally add Google Gemini AI:
      - ❌ **Invalid/Error** - API key validation failed
    - Refresh the page to use AI analysis
 
-The app will now use AI analysis for more accurate intensity scoring!
+The app will now use AI analysis (via free Google Gemini model on OpenRouter) for more accurate intensity scoring!
 
 ## 📊 How It Works
 
@@ -73,7 +73,7 @@ User Visits → Check Cache (15 min) → Fetch RSS News → Score with AI or Key
 1. **News Source**: Google News RSS feed via RSS2JSON (free, no API key)
 2. **Scoring Options**:
    - **Keyword Algorithm** (default): Analyzes headlines using predefined keywords
-   - **AI Analysis** (optional): Uses Google Gemini for smarter scoring
+   - **AI Analysis** (optional): Uses Google Gemini via OpenRouter for smarter scoring
 
 ### Caching Strategy
 
@@ -100,7 +100,7 @@ Additional factors:
 
 ### AI-Enhanced Scoring (Optional)
 
-When you provide a Gemini API key, the app uses AI to:
+When you provide an OpenRouter API key, the app uses AI (Google Gemini) to:
 - Understand context and nuance
 - Evaluate actual controversy level
 - Generate better summaries
@@ -112,10 +112,11 @@ When you provide a Gemini API key, the app uses AI to:
 
 Access via the "⚙️ Settings" button:
 
-- **Google Gemini API Key**: Optional AI enhancement
+- **OpenRouter API Key**: Optional AI enhancement
   - Save your API key for AI-powered scoring
   - Validate button to test if API key is working
   - Visual status indicator shows key validation state
+  - Uses free Google Gemini model (google/gemini-2.0-flash-exp:free)
 - **Cache Management**: Clear cache and force refresh
 
 ### News Cards
@@ -170,7 +171,7 @@ trump-meter/
 | **Hosting** | $0 | GitHub Pages (free static hosting) |
 | **News Data** | $0 | RSS2JSON (free tier: 10,000 req/day) |
 | **Keyword Scoring** | $0 | Client-side JavaScript |
-| **AI (Optional)** | $0 | Google Gemini (free: 1,500 req/day) |
+| **AI (Optional)** | $0 | OpenRouter with free Gemini model |
 | **Total** | **$0/month** | 100% free! |
 
 With 15-minute caching:
@@ -210,10 +211,11 @@ No build process needed - it's just HTML/CSS/JavaScript!
 - **With Caching**: ~96 requests/day
 - **Headroom**: 99%+ under limit
 
-### Google Gemini (Optional, Free)
-- **Rate Limit**: 60 requests/minute, 1,500/day
+### OpenRouter with Free Gemini Model (Optional)
+- **Model**: google/gemini-2.0-flash-exp:free
+- **Rate Limit**: Varies by model, generally generous
 - **With Caching**: ~96 requests/day
-- **Headroom**: 94% under limit
+- **Cost**: $0 (using free model tier)
 
 ## 🐛 Troubleshooting
 
@@ -228,8 +230,8 @@ No build process needed - it's just HTML/CSS/JavaScript!
 
 1. Check API key status indicator in Settings
 2. Click "🔍 Validate" to test your API key
-3. Verify API key is correct at [Google AI Studio](https://makersuite.google.com/app/apikey)
-4. Check quota limits
+3. Verify API key is correct at [OpenRouter](https://openrouter.ai/keys)
+4. Check quota limits (free models may have rate limits)
 5. App will fallback to keyword algorithm automatically if AI fails
 
 ### News Cards Not Clickable?
@@ -262,13 +264,13 @@ MIT License - Free to use, modify, and distribute!
 
 - **News Data**: Google News RSS
 - **RSS Proxy**: RSS2JSON.com
-- **AI (Optional)**: Google Gemini
+- **AI (Optional)**: OpenRouter with Google Gemini free model
 - **Hosting**: GitHub Pages
 
 ## 🔗 Links
 
 - **Live Demo**: `https://[your-username].github.io/trump-meter`
-- **Google AI Studio**: https://makersuite.google.com/app/apikey
+- **OpenRouter**: https://openrouter.ai/keys
 - **RSS2JSON**: https://rss2json.com
 
 ## 📧 Support
